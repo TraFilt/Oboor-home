@@ -329,7 +329,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('abour_' + k, JSON.stringify(v)); } catch (e) {} }
 };
 let timers = [];
-const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+let fbEndAt = 0;
+const later = (fn, ms) => { const t0 = Date.now(); const run = () => { if ((typeof fbBusy !== 'undefined' && fbBusy) || Date.now() - fbEndAt < 450) { if (Date.now() - t0 < 12000) { timers.push(setTimeout(run, 120)); return; } } fn(); }; const t = setTimeout(run, ms); timers.push(t); return t; };
 function clearTimers() { timers.forEach(clearTimeout); timers = []; if (window._raf) cancelAnimationFrame(window._raf); window._raf = null; stopAmbient(); }
 const TINTS = ['#e3f7f8', '#fff1d6', '#fde6e6', '#e6eeff', '#e7f6e1', '#f1e8fb'];
 
@@ -406,7 +407,7 @@ function say(text, force, fb) {
   try { speechSynthesis.cancel(); } catch (e) {}
   if (curAudio) { curAudio.pause(); curAudio = null; }
   clearTimeout(sayTimer);
-  if (fb) setTimeout(() => { if (fbBusy && tok === sayToken) { fbBusy = false; if (pending) { const t = pending; pending = null; say(t); } } }, 7000);
+  if (fb) setTimeout(() => { if (fbBusy && tok === sayToken) { fbBusy = false; fbEndAt = Date.now(); if (pending) { const t = pending; pending = null; say(t); } } }, 10000);
   const q = [];
   parts.forEach((p, n) => {
     const syl = slow && /\S-\S/.test(p) ? p.split('-') : [p];
@@ -416,7 +417,7 @@ function say(text, force, fb) {
   let i = 0;
   const step = () => {
     if (tok !== sayToken) return;
-    if (i >= q.length) { if (fb) { fbBusy = false; if (pending) { const t = pending; pending = null; say(t); } } return; }
+    if (i >= q.length) { if (fb) { fbBusy = false; fbEndAt = Date.now(); if (pending) { const t = pending; pending = null; say(t); } } return; }
     const it = q[i++]; const nx = () => { if (tok === sayToken) sayTimer = setTimeout(step, it.gap); };
     if (!it.tts && AUDIO[it.t]) {
       playClip(AUDIO[it.t], slow, nx);
